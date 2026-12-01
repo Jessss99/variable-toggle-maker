@@ -1,0 +1,11 @@
+{
+    "display_name": "변수 토글 메이커",
+    "loading_order": 100,
+    "requires": [],
+    "optional": [],
+    "js": "index.js",
+    "css": "style.css",
+    "author": "Claude",
+    "version": "1.1.0",
+    "homePage": "https://github.com/Jessss99/variable-toggle-maker"
+}
