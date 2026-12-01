@@ -203,14 +203,35 @@ function addFooterButton() {
     footer.append(h('a', { class: `menu_button fa-solid fa-sliders fa-fw ${NS}-footbtn`, title: '변수 토글 만들기', onclick: openPanel }));
 }
 
+function addSettingsDrawer() {
+    const host = document.getElementById('extensions_settings2') || document.getElementById('extensions_settings');
+    if (!host || document.getElementById(`${NS}_settings`)) return;
+    const wrap = document.createElement('div');
+    wrap.id = `${NS}_settings`;
+    wrap.innerHTML = `
+        <div class="inline-drawer">
+            <div class="inline-drawer-toggle inline-drawer-header">
+                <b>변수 토글 메이커</b>
+                <div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div>
+            </div>
+            <div class="inline-drawer-content">
+                <div class="${NS}-setdesc">프롬프트에 <code>{{글자수}}</code>처럼 쓴 자리를 찾아서 토글로 만들어 줘요.</div>
+                <div class="menu_button ${NS}-open"><i class="fa-solid fa-sliders"></i> 변수 토글 만들기 열기</div>
+            </div>
+        </div>`;
+    wrap.querySelector(`.${NS}-open`).addEventListener('click', openPanel);
+    host.append(wrap);
+}
+
 jQuery(() => {
+    try { addSettingsDrawer(); } catch (e) { console.error('[vtm] 설정 칸', e); }
     addWandButton();
     addFooterButton();
     let pending = false;
     const mo = new MutationObserver(() => {
         if (pending) return;
         pending = true;
-        requestAnimationFrame(() => { pending = false; addFooterButton(); addWandButton(); });
+        requestAnimationFrame(() => { pending = false; addFooterButton(); addWandButton(); addSettingsDrawer(); });
     });
     const target = document.getElementById('completion_prompt_manager') || document.body;
     mo.observe(target, { childList: true, subtree: true });
