@@ -2,10 +2,10 @@
 // 프롬프트에 {{글자수}}처럼 쓰면, 선택지만 적어 주면 토글을 알아서 만들어 준다.
 // 만들어진 프리셋은 실리 기본 기능만 쓰므로, 받는 사람은 이 확장이 없어도 된다.
 import { promptManager } from '../../../openai.js';
+import { callGenericPopup, POPUP_TYPE } from '../../../popup.js';
 import { scan, applyVariable, removeVariable, checkValue, preview } from './core.js';
 
 const NS = 'vtm';
-let overlay = null;
 
 const h = (tag, attrs = {}, ...kids) => {
     const el = document.createElement(tag);
@@ -42,10 +42,16 @@ function refreshPromptManager() {
 
 // ───────── 화면 ─────────
 function openPanel() {
-    if (overlay) { overlay.remove(); overlay = null; }
-    let s;
-    try { s = settings(); } catch (e) { toast('error', e.message); return; }
+    try {
+        openPanelInner();
+    } catch (e) {
+        console.error('[vtm] 열기 실패', e);
+        toast('error', `창을 못 열었어요: ${e?.message || e}`);
+    }
+}
 
+function openPanelInner() {
+    settings(); // 프롬프트 관리자 없으면 여기서 안내
     const body = h('div', { class: `${NS}-body` });
     const saveBtn = h('button', { class: `${NS}-btn ${NS}-primary`, type: 'button', onclick: () => {
         const btn = document.getElementById('update_oai_preset');
@@ -54,11 +60,16 @@ function openPanel() {
         saveBtn.textContent = '저장했어요 ✓';
         setTimeout(() => { saveBtn.textContent = '💾 프리셋에 저장'; }, 1800);
     } }, '💾 프리셋에 저장');
-    const close = () => { overlay?.remove(); overlay = null; };
 
     const render = () => {
         body.replaceChildren();
-        const vars = scan(settings().prompts, isRegistered);
+        let vars = [];
+        try {
+            vars = scan(settings().prompts, isRegistered);
+        } catch (e) {
+            body.append(h('div', { class: `${NS}-msg ${NS}-bad` }, `프롬프트를 읽다가 문제가 생겼어요: ${e?.message || e}`));
+            return;
+        }
         const order = currentOrder();
         body.append(h('div', { class: `${NS}-intro` },
             h('div', {}, '프롬프트 글에 ', h('code', {}, '{{글자수}}'), '처럼 바꿀 자리를 쓰면 여기 나타나요.'),
@@ -66,28 +77,27 @@ function openPanel() {
         ));
         if (!vars.length) {
             body.append(h('div', { class: `${NS}-empty` },
-                h('div', {}, '아직 찾은 자리가 없어요.'),
-                h('div', { class: `${NS}-muted` }, '예: 프롬프트에 "분량: {{글자수}}"라고 쓰고 저장한 뒤 다시 열어 보세요.'),
+                h('div', {}, '지금 프리셋에서 찾은 자리가 없어요.'),
+                h('div', { class: `${NS}-muted` }, '프롬프트 하나를 연필로 열어 "분량: {{글자수}}"처럼 쓰고 저장한 뒤, 아래 "다시 찾기"를 눌러 보세요.'),
             ));
             return;
         }
-        for (const v of vars) body.append(varCard(v, order, render));
+        for (const v of vars) {
+            try { body.append(varCard(v, order, render)); } catch (e) { body.append(h('div', { class: `${NS}-msg ${NS}-bad` }, `{{${v.name}}} 칸을 그리다 문제: ${e?.message || e}`)); }
+        }
     };
 
-    const box = h('div', { class: `${NS}-box`, role: 'dialog', 'aria-modal': 'true' },
-        h('div', { class: `${NS}-head` },
-            h('b', {}, '변수 토글 만들기'),
-            h('button', { class: `${NS}-x`, type: 'button', 'aria-label': '닫기', onclick: close }, '✕'),
-        ),
+    const box = h('div', { class: `${NS}-box` },
+        h('h3', { class: `${NS}-title` }, '변수 토글 만들기'),
         body,
         h('div', { class: `${NS}-foot` },
             h('button', { class: `${NS}-btn`, type: 'button', onclick: render }, '↻ 다시 찾기'),
             saveBtn,
         ),
     );
-    overlay = h('div', { class: `${NS}-overlay`, onclick: (e) => { if (e.target === overlay) close(); } }, box);
-    document.body.append(overlay);
     render();
+    // 실리 기본 팝업으로 띄움 (폰에서도 맨 위에 뜸)
+    callGenericPopup(box, POPUP_TYPE.TEXT, '', { wide: true, large: true, allowVerticalScrolling: true, okButton: '닫기' });
 }
 
 function varCard(v, order, rerender) {
